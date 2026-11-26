@@ -24,5 +24,12 @@ jobs:
           curl -6 -sI --max-time 20 -o /dev/null -w "ipv6 http=%{http_code} ip=%{remote_ip} time=%{time_total} err=%{errormsg}\n" https://media.jku.at/
           echo "=== curl ipv4 moodle ==="
           curl -4 -sI --max-time 20 -o /dev/null -w "moodle http=%{http_code} ip=%{remote_ip} time=%{time_total} err=%{errormsg}\n" https://moodle.jku.at/
-          echo "=== bun fetch homepage ==="
-          bun -e 'const t=Date.now(); fetch("https://media.jku.at/",{redirect:"manual",signal:AbortSignal.timeout(20000)}).then(r=>{console.log("bun status",r.status,"ms",Date.now()-t); return r.body?.cancel()}).catch(e=>{console.log("bun fail",e.code||"",e.message,"ms",Date.now()-t); process.exit(0)})'
+          MP4='https://media.jku.at/static/mh_default_org/api/1da1428f-63b9-4d2c-ab9a-902a7c9c8d5f/f42e03a9-e218-4725-ac90-e043155fe393/concat.mp4'
+          echo "=== curl ipv4 mp4 range ==="
+          curl -4 -sI --max-time 30 -r 0-1048575 -o /dev/null -w "mp4 http=%{http_code} ip=%{remote_ip} size=%{size_download} time=%{time_total} err=%{errormsg}\n" "$MP4"
+          echo "=== curl ipv4 mp4 1MB ==="
+          curl -4 -s --max-time 60 -r 0-1048575 -o /tmp/probe.mp4 -w "mp4get http=%{http_code} ip=%{remote_ip} size=%{size_download} time=%{time_total} err=%{errormsg}\n" "$MP4"
+          echo "=== bun fetch mp4 ==="
+          bun -e 'const url=process.env.MP4; const t=Date.now(); fetch(url,{redirect:"manual",headers:{Range:"bytes=0-1048575"},signal:AbortSignal.timeout(60000)}).then(async r=>{const b=await r.arrayBuffer(); console.log("bun mp4",r.status,"bytes",b.byteLength,"ms",Date.now()-t)}).catch(e=>{console.log("bun mp4 fail",e.code||"",e.message,"ms",Date.now()-t)})' 
+        env:
+          MP4: https://media.jku.at/static/mh_default_org/api/1da1428f-63b9-4d2c-ab9a-902a7c9c8d5f/f42e03a9-e218-4725-ac90-e043155fe393/concat.mp4
