@@ -1,0 +1,28 @@
+name: probe-media
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Resolve and connect
+        run: |
+          set +e
+          echo "=== DNS ==="
+          getent ahosts media.jku.at || true
+          echo "=== curl ipv4 homepage ==="
+          curl -4 -sI --max-time 20 -o /dev/null -w "ipv4 http=%{http_code} ip=%{remote_ip} time=%{time_total} err=%{errormsg}\n" https://media.jku.at/
+          echo "=== curl ipv6 homepage ==="
+          curl -6 -sI --max-time 20 -o /dev/null -w "ipv6 http=%{http_code} ip=%{remote_ip} time=%{time_total} err=%{errormsg}\n" https://media.jku.at/
+          echo "=== curl ipv4 moodle ==="
+          curl -4 -sI --max-time 20 -o /dev/null -w "moodle http=%{http_code} ip=%{remote_ip} time=%{time_total} err=%{errormsg}\n" https://moodle.jku.at/
+          echo "=== bun fetch homepage ==="
+          bun -e 'const t=Date.now(); fetch("https://media.jku.at/",{redirect:"manual",signal:AbortSignal.timeout(20000)}).then(r=>{console.log("bun status",r.status,"ms",Date.now()-t); return r.body?.cancel()}).catch(e=>{console.log("bun fail",e.code||"",e.message,"ms",Date.now()-t); process.exit(0)})'
